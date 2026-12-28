@@ -2,20 +2,46 @@ package com.is.backend.domains.entities;
 
 
 import com.is.backend.domains.dto.UserDTO;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
+import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+import java.time.LocalDate;
 
 @Entity
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
+@Builder
 public class CompetitionEntity {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private UserDTO host;
-    //TODO: start work on competition startup
+    @ManyToOne
+    @JoinColumn(name = "host_id", nullable = false)
+    private UserEntity host;
+
+    @ManyToOne
+    @JoinColumn(name = "quiz_id", nullable = false)
+    private QuizEntity quiz;
+
+    @Column(unique = true, nullable = false)
+    private String code;
+
+    private int capacity;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private CompetitionStatus status;
+
+    @Column(nullable = false)
+    private LocalDate createdAt;
+
+    private Integer currentQuestion;
+
+    private Instant questionStartMoment;
 }

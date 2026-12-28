@@ -4,7 +4,7 @@ import com.is.backend.config.*;
 import com.is.backend.controllers.UserController;
 import com.is.backend.domains.entities.*;
 import com.is.backend.repositories.UserRepository;
-import com.is.backend.services.CustomUserDetailsService;
+import com.is.backend.services.impl.CustomUserDetailsService;
 import com.is.backend.services.impl.UserServiceImpl;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;

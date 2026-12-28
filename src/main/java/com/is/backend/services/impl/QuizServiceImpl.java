@@ -1,8 +1,10 @@
 package com.is.backend.services.impl;
 
+import com.is.backend.domains.entities.CompetitionStatus;
 import com.is.backend.domains.entities.QuestionEntity;
 import com.is.backend.domains.entities.QuizEntity;
 import com.is.backend.domains.entities.VariantEntity;
+import com.is.backend.repositories.CompetitionRepository;
 import com.is.backend.repositories.QuestionRepository;
 import com.is.backend.repositories.QuizRepository;
 import com.is.backend.repositories.VariantRepository;
@@ -25,17 +27,24 @@ public class QuizServiceImpl implements QuizService {
     private final QuizRepository quizRepository;
     private final QuestionRepository questionRepository;
     private final VariantRepository variantRepository;
+    private final CompetitionRepository competitionRepository;
 
     public QuizServiceImpl(QuizRepository quizRepository,
                            QuestionRepository questionRepository,
-                           VariantRepository variantRepository) {
+                           VariantRepository variantRepository, CompetitionRepository competitionRepository) {
         this.quizRepository = quizRepository;
         this.questionRepository = questionRepository;
         this.variantRepository = variantRepository;
+        this.competitionRepository = competitionRepository;
     }
 
     @Override
+    @Transactional
     public QuizEntity createQuiz(QuizEntity quiz) {
+        // A new quiz has no saved questions to compare with.
+        QuizEntity empty = QuizEntity.builder().questions(List.of()).build();
+        validateQuestions(empty, quiz.getQuestions());
+
         return quizRepository.save(quiz);
     }
 
@@ -55,6 +64,8 @@ public class QuizServiceImpl implements QuizService {
     @Transactional
     public QuizEntity updateQuiz(QuizEntity request, Long urlId, Long authorId) {
         QuizEntity quiz = findByIdAndAuthorId(urlId, authorId);
+
+        checkActiveCompetitions(urlId);
 
         validateQuestions(quiz, request.getQuestions());
 
@@ -183,10 +194,29 @@ public class QuizServiceImpl implements QuizService {
     public void deleteQuiz(Long urlId, Long authorId) {
         QuizEntity quiz = findByIdAndAuthorId(urlId, authorId);
 
+        // Finished competitions still need the quiz for their results.
+        if (competitionRepository.existsByQuizId(urlId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Quiz was used in a competition and cannot be deleted");
+        }
+
         quizRepository.deleteById(quiz.getId());
     }
 
     private ResponseStatusException badRequest(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    private void checkActiveCompetitions(Long quizId) {
+        if (competitionRepository.existsByQuizIdAndStatusIn(
+                quizId,
+                List.of(CompetitionStatus.WAITING,
+                        CompetitionStatus.IN_PROGRESS))) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Quiz is currently used in a competition"
+            );
+        }
     }
 }

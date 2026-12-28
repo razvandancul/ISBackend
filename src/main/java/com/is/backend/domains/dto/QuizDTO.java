@@ -28,7 +28,7 @@ public class QuizDTO {
     @JsonProperty("numOfPlayers")
     @NotNull
     @Min(value = 1)
-    @Max(value = 10)
+    @Max(value = 30)
     private int capacity;
 
     @NotEmpty
