@@ -13,5 +13,9 @@ public interface QuizService {
 
     QuizEntity updateQuiz(QuizEntity quiz, Long urlId, Long authorId);
 
+    QuizEntity copyQuiz(QuizEntity quiz);
+
     void deleteQuiz(Long urlId, Long authorId);
+
+    void deleteCopy(Long quizId);
 }

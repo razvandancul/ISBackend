@@ -1,8 +1,10 @@
 package com.is.backend.services.impl;
 
+import com.is.backend.domains.dto.competition.UpdateCompetitionRequest;
 import com.is.backend.domains.entities.CompetitionEntity;
 import com.is.backend.domains.entities.CompetitionStatus;
 import com.is.backend.domains.entities.UserEntity;
+import com.is.backend.repositories.AnswerRepository;
 import com.is.backend.repositories.CompetitionParticipantRepository;
 import com.is.backend.repositories.CompetitionRepository;
 import com.is.backend.services.CompetitionService;
@@ -23,14 +25,16 @@ public class CompetitionServiceImpl implements CompetitionService {
     private final CompetitionRepository competitionRepository;
     private final QuizService quizService;
     private final CompetitionParticipantRepository participantRepository;
+    private final AnswerRepository answerRepository;
 
     private static final String CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    public CompetitionServiceImpl(CompetitionRepository competitionRepository, QuizService quizService, CompetitionParticipantRepository participantRepository) {
+    public CompetitionServiceImpl(CompetitionRepository competitionRepository, QuizService quizService, CompetitionParticipantRepository participantRepository, AnswerRepository answerRepository) {
         this.competitionRepository = competitionRepository;
         this.quizService = quizService;
         this.participantRepository = participantRepository;
+        this.answerRepository = answerRepository;
     }
 
     @Override
@@ -38,11 +42,13 @@ public class CompetitionServiceImpl implements CompetitionService {
     public CompetitionEntity createCompetition(Long quizId, UserEntity host) {
          var quizEntity = quizService.findByIdAndAuthorId(quizId, host.getId());
 
+         var copy = quizService.copyQuiz(quizEntity);
+
          CompetitionEntity competitionEntity = CompetitionEntity.builder()
                  .code(generateCode(6)) // TODO: CHANGE IF YOU WANT TO CHANGE CODE LENGTH
                  .createdAt(LocalDate.now())
                  .host(host)
-                 .quiz(quizEntity)
+                 .quiz(copy)
                  .capacity(quizEntity.getCapacity())
                  .status(CompetitionStatus.WAITING)
                  .build();
@@ -111,6 +117,61 @@ public class CompetitionServiceImpl implements CompetitionService {
         return competitionRepository.findByHostIdOrderByIdDesc(user.getId());
     }
 
+    @Override
+    @Transactional
+    public void deleteCompetition(Long competitionId, UserEntity user) {
+        CompetitionEntity competition = competitionRepository.findForUpdateById(competitionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Competition not found"));
+
+        if (!competition.getHost().getId().equals(user.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Only the host can delete competition!");
+        }
+
+        if(competition.getStatus() == CompetitionStatus.IN_PROGRESS){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Competition in progress");
+        }
+
+        var quiz = competition.getQuiz();
+
+        answerRepository.deleteAll(answerRepository.findAllByParticipantCompetitionId(competitionId));
+
+        participantRepository.deleteAll(participantRepository.findAllByCompetitionIdOrderByJoinedAtAscIdAsc(competitionId));
+
+        competitionRepository.delete(competition);
+
+        quizService.deleteCopy(quiz.getId());
+    }
+
+    @Override
+    @Transactional
+    public CompetitionEntity updateCompetition(UpdateCompetitionRequest request, Long competitionId, UserEntity user) {
+        CompetitionEntity competition = competitionRepository.findForUpdateById(competitionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Competition not found"));
+
+        if (!competition.getHost().getId().equals(user.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Only the host can update competition!");
+        }
+
+        if(competition.getStatus() != CompetitionStatus.WAITING){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Competition unable to edit");
+        }
+
+        if(request.getCapacity() < participantRepository.countByCompetitionId(competitionId)){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Capacity doesn't support number of logged players");
+        }
+
+        competition.setCapacity(request.getCapacity());
+
+        return competition;
+    }
+
     private String generateCode(int length){
         StringBuilder code = new StringBuilder(length);
 
@@ -125,4 +186,6 @@ public class CompetitionServiceImpl implements CompetitionService {
             return generateCode(length);
         else return genCode;
     }
+
+
 }

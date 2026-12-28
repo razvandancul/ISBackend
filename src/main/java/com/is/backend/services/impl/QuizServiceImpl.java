@@ -14,12 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 @Service
 public class QuizServiceImpl implements QuizService {
@@ -58,6 +53,42 @@ public class QuizServiceImpl implements QuizService {
         return quizRepository.findByIdAndAuthorId(id, authorId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Quiz not found"));
+    }
+
+    @Override
+    public QuizEntity copyQuiz(QuizEntity quiz) {
+        List<QuestionEntity> newQuestions = new ArrayList<>();
+
+        for(var q : quiz.getQuestions()){
+            List<VariantEntity> newVariants = new ArrayList<>();
+
+            for(var v : q.getVariants()){
+                newVariants.add(VariantEntity.builder()
+                        .id(UUID.randomUUID().toString())
+                        .text(v.getText())
+                        .correct(v.getCorrect())
+                        .build()
+                );
+            }
+
+            newQuestions.add(QuestionEntity.builder()
+                    .id(UUID.randomUUID().toString())
+                    .text(q.getText())
+                    .variants(newVariants)
+                    .build()
+            );
+        }
+
+        // left author on null have a distinction between copies and real quizzes
+        var copy = QuizEntity.builder()
+                .name(quiz.getName())
+                .capacity(quiz.getCapacity())
+                .questions(newQuestions)
+                .build();
+
+        quizRepository.save(copy);
+
+        return copy;
     }
 
     @Override
@@ -201,6 +232,18 @@ public class QuizServiceImpl implements QuizService {
         }
 
         quizRepository.deleteById(quiz.getId());
+    }
+
+    @Override
+    public void deleteCopy(Long quizId) {
+        var quiz = quizRepository.findById(quizId)
+                .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Quiz not found"));
+
+        // Older competitions use the original quiz, which has an author and must stay.
+        if (quiz.getAuthor() == null) {
+            quizRepository.delete(quiz);
+        }
     }
 
     private ResponseStatusException badRequest(String message) {

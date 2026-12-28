@@ -1,9 +1,6 @@
 package com.is.backend.controllers;
 
-import com.is.backend.domains.dto.competition.CompetitionDTO;
-import com.is.backend.domains.dto.competition.CompetitionLobbyDTO;
-import com.is.backend.domains.dto.competition.CreateCompetitionRequest;
-import com.is.backend.domains.dto.competition.JoinCompetitionRequest;
+import com.is.backend.domains.dto.competition.*;
 import com.is.backend.domains.dto.game.LeaderboardEntryDTO;
 import com.is.backend.domains.dto.game.ParticipantQuestionDTO;
 import com.is.backend.domains.dto.game.SubmitAnswerRequest;
@@ -15,15 +12,11 @@ import com.is.backend.services.CompetitionParticipantService;
 import com.is.backend.services.CompetitionService;
 import com.is.backend.services.UserService;
 import jakarta.validation.Valid;
+import org.hibernate.sql.Update;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -129,6 +122,25 @@ public class CompetitionController {
         var user = userService.findByEmail(auth.getName());
 
         return ResponseEntity.ok(participantService.getCompetitionStatistics(id, user));
+    }
+
+    @DeleteMapping("/competitions/{id}")
+    public ResponseEntity<Void> deleteCompetition(@PathVariable Long id, Authentication auth) {
+        var user = userService.findByEmail(auth.getName());
+
+        competitionService.deleteCompetition(id, user);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/competitions/{id}")
+    public ResponseEntity<CompetitionDTO> updateCompetition(@Valid @RequestBody UpdateCompetitionRequest request,
+                                                            @PathVariable Long id, Authentication auth) {
+        var user = userService.findByEmail(auth.getName());
+
+        var comp = competitionService.updateCompetition(request, id, user);
+
+        return ResponseEntity.ok(toResponse(comp));
     }
 
     private CompetitionDTO toResponse(CompetitionEntity entity) {
