@@ -1,6 +1,14 @@
 package com.is.backend.controllers;
 
-import com.is.backend.domains.dto.*;
+import com.is.backend.domains.dto.competition.CompetitionDTO;
+import com.is.backend.domains.dto.competition.CompetitionLobbyDTO;
+import com.is.backend.domains.dto.competition.CreateCompetitionRequest;
+import com.is.backend.domains.dto.competition.JoinCompetitionRequest;
+import com.is.backend.domains.dto.game.LeaderboardEntryDTO;
+import com.is.backend.domains.dto.game.ParticipantQuestionDTO;
+import com.is.backend.domains.dto.game.SubmitAnswerRequest;
+import com.is.backend.domains.dto.statistics.CompetitionStatisticsDTO;
+import com.is.backend.domains.dto.user.UserDTO;
 import com.is.backend.domains.entities.CompetitionEntity;
 import com.is.backend.domains.entities.UserEntity;
 import com.is.backend.services.CompetitionParticipantService;
@@ -103,6 +111,26 @@ public class CompetitionController {
         return ResponseEntity.ok(participantService.getLeaderboard(id, user));
     }
 
+    @GetMapping(path = "/competitions")
+    public ResponseEntity<List<CompetitionDTO>> myCompetitions(Authentication auth){
+        var user = userService.findByEmail(auth.getName());
+
+        var competitions = competitionService.getHostedCompetitions(user)
+                .stream()
+                .map(c -> toResponse(c))
+                .toList();
+
+        return ResponseEntity.ok(competitions);
+    }
+
+    @GetMapping(path = "/competitions/{id}/statistics")
+    public ResponseEntity<CompetitionStatisticsDTO> getCompetitionStatistics(@PathVariable Long id,
+                                                                             Authentication auth){
+        var user = userService.findByEmail(auth.getName());
+
+        return ResponseEntity.ok(participantService.getCompetitionStatistics(id, user));
+    }
+
     private CompetitionDTO toResponse(CompetitionEntity entity) {
         return CompetitionDTO.builder()
                 .id(entity.getId())
@@ -115,6 +143,7 @@ public class CompetitionController {
                 .code(entity.getCode())
                 .capacity(entity.getCapacity())
                 .status(entity.getStatus())
+                .createdAt(entity.getCreatedAt())
                 .build();
     }
 }

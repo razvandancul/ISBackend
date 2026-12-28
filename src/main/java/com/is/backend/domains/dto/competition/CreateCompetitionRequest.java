@@ -1,4 +1,4 @@
-package com.is.backend.domains.dto;
+package com.is.backend.domains.dto.competition;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;

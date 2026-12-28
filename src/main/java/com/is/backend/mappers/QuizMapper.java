@@ -1,7 +1,7 @@
 package com.is.backend.mappers;
 
 import com.is.backend.domains.entities.QuizEntity;
-import com.is.backend.domains.dto.QuizDTO;
+import com.is.backend.domains.dto.quiz.QuizDTO;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Component;
 

@@ -1,7 +1,5 @@
-package com.is.backend.domains.dto;
+package com.is.backend.domains.dto.user;
 
-import com.is.backend.domains.entities.UserRole;
-import jakarta.persistence.Id;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -11,13 +9,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @Builder
 @Data
-public class UserResponse {
-
+public class UserDTO {
     private Long id;
 
-    private String email;
-
     private String name;
-
-    private UserRole role;
 }

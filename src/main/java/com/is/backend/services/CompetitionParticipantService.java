@@ -1,9 +1,10 @@
 package com.is.backend.services;
 
-import com.is.backend.domains.dto.CompetitionLobbyDTO;
-import com.is.backend.domains.dto.LeaderboardEntryDTO;
-import com.is.backend.domains.dto.ParticipantQuestionDTO;
-import com.is.backend.domains.dto.SubmitAnswerRequest;
+import com.is.backend.domains.dto.competition.CompetitionLobbyDTO;
+import com.is.backend.domains.dto.game.LeaderboardEntryDTO;
+import com.is.backend.domains.dto.game.ParticipantQuestionDTO;
+import com.is.backend.domains.dto.game.SubmitAnswerRequest;
+import com.is.backend.domains.dto.statistics.CompetitionStatisticsDTO;
 import com.is.backend.domains.entities.CompetitionEntity;
 import com.is.backend.domains.entities.UserEntity;
 
@@ -19,4 +20,6 @@ public interface CompetitionParticipantService {
     void submitAnswer(Long competitionId, UserEntity user, SubmitAnswerRequest request);
 
     List<LeaderboardEntryDTO> getLeaderboard(Long competitionId, UserEntity user);
+
+    CompetitionStatisticsDTO getCompetitionStatistics(Long competitionId, UserEntity user);
 }

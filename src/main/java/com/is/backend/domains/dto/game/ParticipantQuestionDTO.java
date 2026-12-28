@@ -1,4 +1,4 @@
-package com.is.backend.domains.dto;
+package com.is.backend.domains.dto.game;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;

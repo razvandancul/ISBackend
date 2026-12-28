@@ -1,7 +1,6 @@
-package com.is.backend.domains.dto;
+package com.is.backend.domains.dto.game;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -11,8 +10,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @Builder
 @Data
-public class JoinCompetitionRequest {
+public class SubmitAnswerRequest {
     @NotBlank
-    @Pattern(regexp = "[A-Za-z0-9]{6}")
-    private String code;
+    private String questionId;
+
+    @NotBlank
+    private String variantId;
 }

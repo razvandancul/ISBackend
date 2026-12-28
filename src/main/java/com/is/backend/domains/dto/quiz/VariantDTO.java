@@ -1,4 +1,4 @@
-package com.is.backend.domains.dto;
+package com.is.backend.domains.dto.quiz;
 
 
 import jakarta.validation.constraints.NotBlank;

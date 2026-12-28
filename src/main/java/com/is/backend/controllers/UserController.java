@@ -1,6 +1,8 @@
 package com.is.backend.controllers;
 
-import com.is.backend.domains.dto.*;
+import com.is.backend.domains.dto.user.LoginRequest;
+import com.is.backend.domains.dto.user.RegisterRequest;
+import com.is.backend.domains.dto.user.UserResponse;
 import com.is.backend.domains.entities.UserEntity;
 import com.is.backend.services.UserService;
 import jakarta.servlet.http.HttpServletRequest;

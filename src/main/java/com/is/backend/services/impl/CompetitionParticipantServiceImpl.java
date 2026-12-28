@@ -1,6 +1,14 @@
 package com.is.backend.services.impl;
 
-import com.is.backend.domains.dto.*;
+import com.is.backend.domains.dto.competition.CompetitionLobbyDTO;
+import com.is.backend.domains.dto.game.LeaderboardEntryDTO;
+import com.is.backend.domains.dto.game.ParticipantQuestionDTO;
+import com.is.backend.domains.dto.game.ParticipantVariantDTO;
+import com.is.backend.domains.dto.game.SubmitAnswerRequest;
+import com.is.backend.domains.dto.statistics.CompetitionStatisticsDTO;
+import com.is.backend.domains.dto.statistics.QuestionStatisticsDTO;
+import com.is.backend.domains.dto.statistics.VariantStatisticsDTO;
+import com.is.backend.domains.dto.user.UserDTO;
 import com.is.backend.domains.entities.*;
 import com.is.backend.repositories.AnswerRepository;
 import com.is.backend.repositories.CompetitionParticipantRepository;
@@ -215,6 +223,73 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
         return leaderboard;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public CompetitionStatisticsDTO getCompetitionStatistics(Long competitionId, UserEntity user) {
+        CompetitionEntity competition = competitions.findById(competitionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Competition not found"));
+
+        if(!competition.getHost().getId().equals(user.getId())){
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Access denied, only host can generate statistics!");
+        }
+
+        if(competition.getStatus() != CompetitionStatus.FINISHED){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Competition is not finished");
+        }
+
+        int participantsNum = participants.countByCompetitionId(competitionId);
+        var allAnswersComp = answers.findAllByParticipantCompetitionId(competitionId);
+        int totalPoints = allAnswersComp.stream()
+                .mapToInt(AnswerEntity::getPoints)
+                .sum();
+
+        List<QuestionStatisticsDTO> questionStatistics = new ArrayList<>();
+
+        for(var q : competition.getQuiz().getQuestions()){
+            List<VariantStatisticsDTO> variantStatistics = new ArrayList<>();
+
+            var questionAnswers = allAnswersComp.stream()
+                    .filter(a -> a.getQuestionId().equals(q.getId()))
+                    .toList();
+
+            int answerCount = questionAnswers.size();
+            int correctCount = (int)questionAnswers.stream()
+                    .filter(AnswerEntity::isCorrect)
+                    .count();
+
+            for(var v : q.getVariants()){
+                int chosenCount = (int) questionAnswers.stream()
+                                .filter(a -> Objects.equals(a.getVariantId(), v.getId()))
+                                .count();
+
+                variantStatistics.add(VariantStatisticsDTO.builder()
+                        .id(v.getId())
+                        .text(v.getText())
+                        .correct(v.getCorrect())
+                        .chosenCount(chosenCount)
+                        .build());
+            }
+
+            questionStatistics.add(QuestionStatisticsDTO.builder()
+                    .id(q.getId())
+                    .text(q.getText())
+                    .answeredCount(answerCount)
+                    .correctCount(correctCount)
+                    .correctPct(100 * correctCount / participantsNum)
+                    .variants(variantStatistics)
+                    .build()
+            );
+        }
+
+        return CompetitionStatisticsDTO.builder()
+                .participantNumber(participantsNum)
+                .meanPoints((double)totalPoints / participantsNum)
+                .questionStatistics(questionStatistics)
+                .build();
+    }
 
     private boolean hasLobbyAccess(CompetitionEntity competition, UserEntity user) {
         return competition.getHost().getId().equals(user.getId())

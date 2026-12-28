@@ -1,7 +1,6 @@
 package com.is.backend.domains.entities;
 
 
-import com.is.backend.domains.dto.UserDTO;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;

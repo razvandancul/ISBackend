@@ -1,6 +1,5 @@
 package com.is.backend.services.impl;
 
-import com.is.backend.domains.dto.UserDTO;
 import com.is.backend.domains.entities.CompetitionEntity;
 import com.is.backend.domains.entities.CompetitionStatus;
 import com.is.backend.domains.entities.UserEntity;
@@ -16,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 @Service
 public class CompetitionServiceImpl implements CompetitionService {
@@ -103,6 +103,12 @@ public class CompetitionServiceImpl implements CompetitionService {
             competition.setStatus(CompetitionStatus.FINISHED);
 
         return competition;
+    }
+
+    @Override
+    @Transactional
+    public List<CompetitionEntity> getHostedCompetitions(UserEntity user) {
+        return competitionRepository.findByHostIdOrderByIdDesc(user.getId());
     }
 
     private String generateCode(int length){

@@ -1,6 +1,6 @@
 package com.is.backend.mappers;
 
-import com.is.backend.domains.dto.UserDTO;
+import com.is.backend.domains.dto.user.UserDTO;
 import com.is.backend.domains.entities.UserEntity;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Component;

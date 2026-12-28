@@ -1,7 +1,7 @@
 package com.is.backend.services.impl;
 
 
-import com.is.backend.domains.dto.RegisterRequest;
+import com.is.backend.domains.dto.user.RegisterRequest;
 import com.is.backend.domains.entities.UserEntity;
 import com.is.backend.domains.entities.UserRole;
 import com.is.backend.repositories.UserRepository;

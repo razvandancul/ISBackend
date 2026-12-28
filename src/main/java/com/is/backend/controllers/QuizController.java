@@ -1,7 +1,7 @@
 package com.is.backend.controllers;
 
 import com.is.backend.domains.entities.QuizEntity;
-import com.is.backend.domains.dto.QuizDTO;
+import com.is.backend.domains.dto.quiz.QuizDTO;
 import com.is.backend.domains.entities.UserEntity;
 import com.is.backend.mappers.QuizMapper;
 import com.is.backend.services.QuizService;

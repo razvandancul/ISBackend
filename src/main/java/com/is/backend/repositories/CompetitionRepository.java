@@ -22,6 +22,8 @@ public interface CompetitionRepository extends CrudRepository<CompetitionEntity,
 
     List<CompetitionEntity> findByHostId(Long hostId);
 
+    List<CompetitionEntity> findByHostIdOrderByIdDesc(Long hostId);
+
     boolean existsByQuizId(Long quizId);
 
     boolean existsByQuizIdAndStatusIn(
