@@ -4,6 +4,7 @@ import com.is.backend.domains.dto.team.LobbyTeamDTO;
 import com.is.backend.domains.dto.user.UserDTO;
 import com.is.backend.domains.entities.CompetitionMode;
 import com.is.backend.domains.entities.CompetitionStatus;
+import com.is.backend.domains.entities.CompetitionType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -36,4 +37,6 @@ public class CompetitionLobbyDTO {
 
     @Builder.Default
     private List<LobbyTeamDTO> teams = new ArrayList<>();
+
+    private CompetitionType type;
 }

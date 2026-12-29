@@ -3,6 +3,7 @@ package com.is.backend.domains.dto.competition;
 import com.is.backend.domains.dto.user.UserDTO;
 import com.is.backend.domains.entities.CompetitionMode;
 import com.is.backend.domains.entities.CompetitionStatus;
+import com.is.backend.domains.entities.CompetitionType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -34,4 +35,6 @@ public class CompetitionDTO {
     private CompetitionMode mode;
 
     private Integer maxTeamSize;
+
+    private CompetitionType type;
 }

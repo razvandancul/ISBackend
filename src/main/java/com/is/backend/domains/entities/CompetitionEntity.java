@@ -25,8 +25,12 @@ public class CompetitionEntity {
     private UserEntity host;
 
     @ManyToOne
-    @JoinColumn(name = "quiz_id", nullable = false)
+    @JoinColumn(name = "quiz_id")
     private QuizEntity quiz;
+
+    @OneToOne(cascade = CascadeType.ALL)
+    @JoinColumn(name = "task_id")
+    private TaskEntity task;
 
     @Column(unique = true, nullable = false)
     private String code;
@@ -48,4 +52,15 @@ public class CompetitionEntity {
     private CompetitionMode competitionMode;
 
     private Integer maxTeamSize;
+
+    @Enumerated(EnumType.STRING)
+    private CompetitionType type;
+
+    public String resolveName(){
+        if(this.getType() == CompetitionType.FILE_TASK){
+            return this.getTask().getTitle();
+        }
+
+        return this.getQuiz().getName();
+    }
 }

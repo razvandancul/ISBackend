@@ -9,6 +9,7 @@ import com.is.backend.domains.dto.statistics.CompetitionStatisticsDTO;
 import com.is.backend.domains.dto.user.UserDTO;
 import com.is.backend.domains.entities.CompetitionEntity;
 import com.is.backend.domains.entities.CompetitionMode;
+import com.is.backend.domains.entities.CompetitionType;
 import com.is.backend.domains.entities.UserEntity;
 import com.is.backend.services.CompetitionParticipantService;
 import com.is.backend.services.CompetitionService;
@@ -159,8 +160,8 @@ public class CompetitionController {
                         entity.getHost().getId(),
                         entity.getHost().getName()
                 ))
-                .quizId(entity.getQuiz().getId())
-                .quizName(entity.getQuiz().getName())
+                .quizId(entity.getQuiz() == null ? null : entity.getQuiz().getId())
+                .quizName(entity.resolveName())
                 .code(entity.getCode())
                 .capacity(entity.getCapacity())
                 .status(entity.getStatus())
@@ -170,6 +171,10 @@ public class CompetitionController {
                         ? CompetitionMode.INDIVIDUAL
                         : entity.getCompetitionMode())
                 .maxTeamSize(entity.getMaxTeamSize())
+                // Same for the type: older competitions are all quizzes.
+                .type(entity.getType() == null
+                        ? CompetitionType.QUIZ
+                        : entity.getType())
                 .build();
     }
 }

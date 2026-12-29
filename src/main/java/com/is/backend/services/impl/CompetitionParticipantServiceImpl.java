@@ -93,7 +93,7 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
 
         return CompetitionLobbyDTO.builder()
                 .id(competitionId)
-                .quizName(competition.getQuiz().getName())
+                .quizName(competition.resolveName())
                 .code(competition.getCode())
                 .capacity(competition.getCapacity())
                 .status(competition.getStatus())
@@ -102,6 +102,9 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
                         ? CompetitionMode.INDIVIDUAL
                         : competition.getCompetitionMode())
                 .maxTeamSize(competition.getMaxTeamSize())
+                .type(competition.getType() == null
+                        ? CompetitionType.QUIZ
+                        : competition.getType())
                 .participants(players)
                 .teams(lobbyTeams)
                 .build();
@@ -119,6 +122,10 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
 
         if(competition.getStatus() != CompetitionStatus.IN_PROGRESS){
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not in progress!");
+        }
+
+        if(competition.getType() == CompetitionType.FILE_TASK){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not a quiz");
         }
 
         var questions = competition.getQuiz().getQuestions();
@@ -152,6 +159,10 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
 
         if(competition.getStatus() != CompetitionStatus.IN_PROGRESS){
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not in progress!");
+        }
+
+        if(competition.getType() == CompetitionType.FILE_TASK){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not a quiz");
         }
 
         var questions = competition.getQuiz().getQuestions();
@@ -285,6 +296,10 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
         if(competition.getStatus() != CompetitionStatus.FINISHED){
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Competition is not finished");
+        }
+
+        if(competition.getType() == CompetitionType.FILE_TASK){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not a quiz");
         }
 
         int participantsNum = participants.countByCompetitionId(competitionId);

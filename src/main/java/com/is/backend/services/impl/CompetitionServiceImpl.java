@@ -2,10 +2,7 @@ package com.is.backend.services.impl;
 
 import com.is.backend.domains.dto.competition.CreateCompetitionRequest;
 import com.is.backend.domains.dto.competition.UpdateCompetitionRequest;
-import com.is.backend.domains.entities.CompetitionEntity;
-import com.is.backend.domains.entities.CompetitionMode;
-import com.is.backend.domains.entities.CompetitionStatus;
-import com.is.backend.domains.entities.UserEntity;
+import com.is.backend.domains.entities.*;
 import com.is.backend.repositories.AnswerRepository;
 import com.is.backend.repositories.CompetitionParticipantRepository;
 import com.is.backend.repositories.CompetitionRepository;
@@ -64,6 +61,7 @@ public class CompetitionServiceImpl implements CompetitionService {
                  .status(CompetitionStatus.WAITING)
                  .competitionMode(teamMode ? CompetitionMode.TEAM : CompetitionMode.INDIVIDUAL)
                  .maxTeamSize(teamMode ? request.getMaxTeamSize() : null)
+                 .type(CompetitionType.QUIZ)
                  .build();
 
          return competitionRepository.save(competitionEntity);
@@ -97,6 +95,12 @@ public class CompetitionServiceImpl implements CompetitionService {
                     HttpStatus.CONFLICT, "Joined member is not assigned to a team ");
         }
 
+        if(competition.getType() == CompetitionType.FILE_TASK
+                && !Instant.now().isBefore(competition.getTask().getDeadline())){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Can't start. The deadline has already passed");
+        }
+
         competition.setStatus(CompetitionStatus.IN_PROGRESS);
         competition.setCurrentQuestion(0);
         competition.setQuestionStartMoment(Instant.now());
@@ -119,6 +123,10 @@ public class CompetitionServiceImpl implements CompetitionService {
         if(competition.getStatus() != CompetitionStatus.IN_PROGRESS){
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Competition is not in progress");
+        }
+
+        if(competition.getType() == CompetitionType.FILE_TASK){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not a quiz");
         }
 
         competition.setCurrentQuestion(competition.getCurrentQuestion() + 1);
@@ -163,7 +171,7 @@ public class CompetitionServiceImpl implements CompetitionService {
 
         competitionRepository.delete(competition);
 
-        quizService.deleteCopy(quiz.getId());
+        if(quiz != null) quizService.deleteCopy(quiz.getId());
     }
 
     @Override

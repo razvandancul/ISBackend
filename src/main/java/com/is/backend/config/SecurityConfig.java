@@ -83,7 +83,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/register", "/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/creeaza-quiz")
                             .hasAnyRole("CREATOR", "ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/competitions")
+                        .requestMatchers(HttpMethod.POST, "/competitions", "/competitions/tasks")
                         .hasAnyRole("CREATOR", "ADMIN")
                         .anyRequest().authenticated())
                 .formLogin(AbstractHttpConfigurer::disable)
