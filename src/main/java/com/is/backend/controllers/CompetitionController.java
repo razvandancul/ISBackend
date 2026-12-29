@@ -4,9 +4,11 @@ import com.is.backend.domains.dto.competition.*;
 import com.is.backend.domains.dto.game.LeaderboardEntryDTO;
 import com.is.backend.domains.dto.game.ParticipantQuestionDTO;
 import com.is.backend.domains.dto.game.SubmitAnswerRequest;
+import com.is.backend.domains.dto.game.TeamLeaderboardEntryDTO;
 import com.is.backend.domains.dto.statistics.CompetitionStatisticsDTO;
 import com.is.backend.domains.dto.user.UserDTO;
 import com.is.backend.domains.entities.CompetitionEntity;
+import com.is.backend.domains.entities.CompetitionMode;
 import com.is.backend.domains.entities.UserEntity;
 import com.is.backend.services.CompetitionParticipantService;
 import com.is.backend.services.CompetitionService;
@@ -40,7 +42,7 @@ public class CompetitionController {
     public ResponseEntity<CompetitionDTO> createCompetition(@RequestBody @Valid CreateCompetitionRequest request, Authentication auth){
         UserEntity host = userService.findByEmail(auth.getName());
 
-        CompetitionEntity entity = competitionService.createCompetition(request.getQuizId(), host);
+        CompetitionEntity entity = competitionService.createCompetition(request, host);
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(toResponse(entity));
@@ -104,6 +106,13 @@ public class CompetitionController {
         return ResponseEntity.ok(participantService.getLeaderboard(id, user));
     }
 
+    @GetMapping("/competitions/{id}/leaderboard/teams")
+    public ResponseEntity<List<TeamLeaderboardEntryDTO>> getTeamLeaderboard(@PathVariable Long id, Authentication auth) {
+        UserEntity user = userService.findByEmail(auth.getName());
+
+        return ResponseEntity.ok(participantService.getTeamLeaderboard(id, user));
+    }
+
     @GetMapping(path = "/competitions")
     public ResponseEntity<List<CompetitionDTO>> myCompetitions(Authentication auth){
         var user = userService.findByEmail(auth.getName());
@@ -156,6 +165,11 @@ public class CompetitionController {
                 .capacity(entity.getCapacity())
                 .status(entity.getStatus())
                 .createdAt(entity.getCreatedAt())
+                // Competitions created before team mode existed have no mode saved.
+                .mode(entity.getCompetitionMode() == null
+                        ? CompetitionMode.INDIVIDUAL
+                        : entity.getCompetitionMode())
+                .maxTeamSize(entity.getMaxTeamSize())
                 .build();
     }
 }

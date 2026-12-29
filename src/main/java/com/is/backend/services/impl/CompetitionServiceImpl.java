@@ -1,12 +1,16 @@
 package com.is.backend.services.impl;
 
+import com.is.backend.domains.dto.competition.CreateCompetitionRequest;
 import com.is.backend.domains.dto.competition.UpdateCompetitionRequest;
 import com.is.backend.domains.entities.CompetitionEntity;
+import com.is.backend.domains.entities.CompetitionMode;
 import com.is.backend.domains.entities.CompetitionStatus;
 import com.is.backend.domains.entities.UserEntity;
 import com.is.backend.repositories.AnswerRepository;
 import com.is.backend.repositories.CompetitionParticipantRepository;
 import com.is.backend.repositories.CompetitionRepository;
+import com.is.backend.repositories.TeamRepository;
+import com.is.backend.services.CodeGenerator;
 import com.is.backend.services.CompetitionService;
 import com.is.backend.services.QuizService;
 import jakarta.transaction.Transactional;
@@ -14,7 +18,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -26,31 +29,41 @@ public class CompetitionServiceImpl implements CompetitionService {
     private final QuizService quizService;
     private final CompetitionParticipantRepository participantRepository;
     private final AnswerRepository answerRepository;
+    private final TeamRepository teamRepository;
+    private final CodeGenerator codeGenerator;
 
-    private static final String CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private static final SecureRandom RANDOM = new SecureRandom();
-
-    public CompetitionServiceImpl(CompetitionRepository competitionRepository, QuizService quizService, CompetitionParticipantRepository participantRepository, AnswerRepository answerRepository) {
+    public CompetitionServiceImpl(CompetitionRepository competitionRepository, QuizService quizService, CompetitionParticipantRepository participantRepository, AnswerRepository answerRepository, TeamRepository teamRepository, CodeGenerator codeGenerator) {
         this.competitionRepository = competitionRepository;
         this.quizService = quizService;
         this.participantRepository = participantRepository;
         this.answerRepository = answerRepository;
+        this.teamRepository = teamRepository;
+        this.codeGenerator = codeGenerator;
     }
 
     @Override
     @Transactional
-    public CompetitionEntity createCompetition(Long quizId, UserEntity host) {
-         var quizEntity = quizService.findByIdAndAuthorId(quizId, host.getId());
+    public CompetitionEntity createCompetition(CreateCompetitionRequest request, UserEntity host) {
+         boolean teamMode = request.getMode() == CompetitionMode.TEAM;
+
+         if (teamMode && (request.getMaxTeamSize() == null || request.getMaxTeamSize() < 2)) {
+             throw new ResponseStatusException(
+                     HttpStatus.BAD_REQUEST, "Team size must be at least 2");
+         }
+
+         var quizEntity = quizService.findByIdAndAuthorId(request.getQuizId(), host.getId());
 
          var copy = quizService.copyQuiz(quizEntity);
 
          CompetitionEntity competitionEntity = CompetitionEntity.builder()
-                 .code(generateCode(6)) // TODO: CHANGE IF YOU WANT TO CHANGE CODE LENGTH
+                 .code(generateUniqueCode())
                  .createdAt(LocalDate.now())
                  .host(host)
                  .quiz(copy)
                  .capacity(quizEntity.getCapacity())
                  .status(CompetitionStatus.WAITING)
+                 .competitionMode(teamMode ? CompetitionMode.TEAM : CompetitionMode.INDIVIDUAL)
+                 .maxTeamSize(teamMode ? request.getMaxTeamSize() : null)
                  .build();
 
          return competitionRepository.save(competitionEntity);
@@ -76,6 +89,12 @@ public class CompetitionServiceImpl implements CompetitionService {
         if(participantRepository.countByCompetitionId(competitionId) == 0){
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Can't start. Competition is empty");
+        }
+
+        if(participantRepository.existsByCompetitionIdAndTeamIsNull(competitionId)
+                && competition.getCompetitionMode() == CompetitionMode.TEAM){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Joined member is not assigned to a team ");
         }
 
         competition.setStatus(CompetitionStatus.IN_PROGRESS);
@@ -140,6 +159,8 @@ public class CompetitionServiceImpl implements CompetitionService {
 
         participantRepository.deleteAll(participantRepository.findAllByCompetitionIdOrderByJoinedAtAscIdAsc(competitionId));
 
+        teamRepository.deleteAll(teamRepository.findAllByCompetitionIdOrderByIdAsc(competitionId));
+
         competitionRepository.delete(competition);
 
         quizService.deleteCopy(quiz.getId());
@@ -172,20 +193,13 @@ public class CompetitionServiceImpl implements CompetitionService {
         return competition;
     }
 
-    private String generateCode(int length){
-        StringBuilder code = new StringBuilder(length);
+    private String generateUniqueCode() {
+        String code;
 
-        for (int i = 0; i < length; i++) {
-            int index = RANDOM.nextInt(CHARS.length());
-            code.append(CHARS.charAt(index));
-        }
+        do {
+            code = codeGenerator.generateCode(6); // TODO: CHANGE IF YOU WANT TO CHANGE CODE LENGTH
+        } while (competitionRepository.existsByCode(code));
 
-        String genCode = code.toString();
-
-        if (competitionRepository.existsByCode(genCode))
-            return generateCode(length);
-        else return genCode;
+        return code;
     }
-
-
 }

@@ -1,5 +1,6 @@
 package com.is.backend;
 
+import com.is.backend.domains.dto.competition.CreateCompetitionRequest;
 import com.is.backend.domains.entities.*;
 import com.is.backend.repositories.*;
 import com.is.backend.services.CompetitionParticipantService;
@@ -63,7 +64,8 @@ class CompetitionLobbyTests {
         other = user("Dan", UserRole.USER);
         QuizEntity quiz = quizzes.save(QuizEntity.builder()
                 .author(host).name("Capitale").capacity(1).build());
-        competition = competitionService.createCompetition(quiz.getId(), host);
+        competition = competitionService.createCompetition(
+                CreateCompetitionRequest.builder().quizId(quiz.getId()).build(), host);
     }
 
     private UserEntity user(String name, UserRole role) {

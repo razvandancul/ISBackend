@@ -5,14 +5,17 @@ import com.is.backend.domains.dto.game.LeaderboardEntryDTO;
 import com.is.backend.domains.dto.game.ParticipantQuestionDTO;
 import com.is.backend.domains.dto.game.ParticipantVariantDTO;
 import com.is.backend.domains.dto.game.SubmitAnswerRequest;
+import com.is.backend.domains.dto.game.TeamLeaderboardEntryDTO;
 import com.is.backend.domains.dto.statistics.CompetitionStatisticsDTO;
 import com.is.backend.domains.dto.statistics.QuestionStatisticsDTO;
 import com.is.backend.domains.dto.statistics.VariantStatisticsDTO;
+import com.is.backend.domains.dto.team.LobbyTeamDTO;
 import com.is.backend.domains.dto.user.UserDTO;
 import com.is.backend.domains.entities.*;
 import com.is.backend.repositories.AnswerRepository;
 import com.is.backend.repositories.CompetitionParticipantRepository;
 import com.is.backend.repositories.CompetitionRepository;
+import com.is.backend.repositories.TeamRepository;
 import com.is.backend.services.CompetitionParticipantService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -29,13 +32,16 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
     private final CompetitionParticipantRepository participants;
     private final CompetitionRepository competitions;
     private final AnswerRepository answers;
+    private final TeamRepository teams;
     private static final Integer DURATION = 15;
 
     public CompetitionParticipantServiceImpl(CompetitionParticipantRepository participants,
-                                             CompetitionRepository competitions, AnswerRepository answers) {
+                                             CompetitionRepository competitions, AnswerRepository answers,
+                                             TeamRepository teams) {
         this.participants = participants;
         this.competitions = competitions;
         this.answers = answers;
+        this.teams = teams;
     }
 
     @Override
@@ -74,9 +80,15 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the host and participants can view the lobby");
         }
 
-        var players = participants.findAllByCompetitionIdOrderByJoinedAtAscIdAsc(competitionId).stream()
+        var allParticipants = participants.findAllByCompetitionIdOrderByJoinedAtAscIdAsc(competitionId);
+
+        var players = allParticipants.stream()
                 .map(CompetitionParticipantEntity::getUser)
                 .map(player -> new UserDTO(player.getId(), player.getName()))
+                .toList();
+
+        var lobbyTeams = teams.findAllByCompetitionIdOrderByIdAsc(competitionId).stream()
+                .map(team -> toLobbyTeam(team, allParticipants, user))
                 .toList();
 
         return CompetitionLobbyDTO.builder()
@@ -85,7 +97,13 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
                 .code(competition.getCode())
                 .capacity(competition.getCapacity())
                 .status(competition.getStatus())
+                // Competitions created before team mode existed have no mode saved.
+                .mode(competition.getCompetitionMode() == null
+                        ? CompetitionMode.INDIVIDUAL
+                        : competition.getCompetitionMode())
+                .maxTeamSize(competition.getMaxTeamSize())
                 .participants(players)
+                .teams(lobbyTeams)
                 .build();
     }
 
@@ -136,7 +154,6 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not in progress!");
         }
 
-
         var questions = competition.getQuiz().getQuestions();
         var currentQuestion = questions.get(competition.getCurrentQuestion());
 
@@ -178,16 +195,7 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
     @Override
     @Transactional(readOnly = true)
     public List<LeaderboardEntryDTO> getLeaderboard(Long competitionId, UserEntity user) {
-        CompetitionEntity competition = competitions.findById(competitionId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competition not found"));
-
-        if(!hasLobbyAccess(competition, user)){
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied, user is not a participant in the competition");
-        }
-
-        if(competition.getStatus() != CompetitionStatus.FINISHED){
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not finished!");
-        }
+        getFinishedCompetition(competitionId, user);
 
         var players = participants.findAllByCompetitionIdOrderByJoinedAtAscIdAsc(competitionId);
 
@@ -219,6 +227,45 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
         }
 
         leaderboard.sort(Comparator.comparing(LeaderboardEntryDTO::getTotalPoints).reversed());
+
+        return leaderboard;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TeamLeaderboardEntryDTO> getTeamLeaderboard(Long competitionId, UserEntity user) {
+        CompetitionEntity competition = getFinishedCompetition(competitionId, user);
+
+        if (competition.getCompetitionMode() != CompetitionMode.TEAM) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not in team mode");
+        }
+
+        var allAnswers = answers.findAllByParticipantCompetitionId(competitionId);
+
+        List<TeamLeaderboardEntryDTO> leaderboard = new ArrayList<>();
+
+        for (var team : teams.findAllByCompetitionIdOrderByIdAsc(competitionId)) {
+            var teamAnswers = allAnswers.stream()
+                    .filter(a -> isMember(a.getParticipant(), team))
+                    .toList();
+
+            int totalPoints = teamAnswers.stream()
+                    .mapToInt(AnswerEntity::getPoints)
+                    .sum();
+
+            long totalCorrect = teamAnswers.stream()
+                    .filter(AnswerEntity::isCorrect)
+                    .count();
+
+            leaderboard.add(TeamLeaderboardEntryDTO.builder()
+                    .teamId(team.getId())
+                    .teamName(team.getName())
+                    .totalPoints(totalPoints)
+                    .correctAnswers((int) totalCorrect)
+                    .build());
+        }
+
+        leaderboard.sort(Comparator.comparing(TeamLeaderboardEntryDTO::getTotalPoints).reversed());
 
         return leaderboard;
     }
@@ -289,6 +336,44 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
                 .meanPoints((double)totalPoints / participantsNum)
                 .questionStatistics(questionStatistics)
                 .build();
+    }
+
+    // The checks shared by both leaderboards.
+    private CompetitionEntity getFinishedCompetition(Long competitionId, UserEntity user) {
+        CompetitionEntity competition = competitions.findById(competitionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competition not found"));
+
+        if(!hasLobbyAccess(competition, user)){
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied, user is not a participant in the competition");
+        }
+
+        if(competition.getStatus() != CompetitionStatus.FINISHED){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not finished!");
+        }
+
+        return competition;
+    }
+
+    private LobbyTeamDTO toLobbyTeam(TeamEntity team, List<CompetitionParticipantEntity> allParticipants, UserEntity user) {
+        var members = allParticipants.stream()
+                .filter(p -> isMember(p, team))
+                .map(p -> new UserDTO(p.getUser().getId(), p.getUser().getName()))
+                .toList();
+
+        boolean userIsMember = members.stream()
+                .anyMatch(member -> member.getId().equals(user.getId()));
+
+        return LobbyTeamDTO.builder()
+                .id(team.getId())
+                .name(team.getName())
+                .code(userIsMember ? team.getCode() : null)
+                .members(members)
+                .build();
+    }
+
+    private boolean isMember(CompetitionParticipantEntity participant, TeamEntity team) {
+        return participant.getTeam() != null
+                && participant.getTeam().getId().equals(team.getId());
     }
 
     private boolean hasLobbyAccess(CompetitionEntity competition, UserEntity user) {

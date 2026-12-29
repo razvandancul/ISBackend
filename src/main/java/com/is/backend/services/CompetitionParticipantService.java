@@ -4,6 +4,7 @@ import com.is.backend.domains.dto.competition.CompetitionLobbyDTO;
 import com.is.backend.domains.dto.game.LeaderboardEntryDTO;
 import com.is.backend.domains.dto.game.ParticipantQuestionDTO;
 import com.is.backend.domains.dto.game.SubmitAnswerRequest;
+import com.is.backend.domains.dto.game.TeamLeaderboardEntryDTO;
 import com.is.backend.domains.dto.statistics.CompetitionStatisticsDTO;
 import com.is.backend.domains.entities.CompetitionEntity;
 import com.is.backend.domains.entities.UserEntity;
@@ -20,6 +21,8 @@ public interface CompetitionParticipantService {
     void submitAnswer(Long competitionId, UserEntity user, SubmitAnswerRequest request);
 
     List<LeaderboardEntryDTO> getLeaderboard(Long competitionId, UserEntity user);
+
+    List<TeamLeaderboardEntryDTO> getTeamLeaderboard(Long competitionId, UserEntity user);
 
     CompetitionStatisticsDTO getCompetitionStatistics(Long competitionId, UserEntity user);
 }

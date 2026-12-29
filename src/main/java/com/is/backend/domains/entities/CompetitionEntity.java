@@ -43,4 +43,9 @@ public class CompetitionEntity {
     private Integer currentQuestion;
 
     private Instant questionStartMoment;
+
+    @Enumerated(EnumType.STRING)
+    private CompetitionMode competitionMode;
+
+    private Integer maxTeamSize;
 }

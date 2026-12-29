@@ -1,6 +1,8 @@
 package com.is.backend.domains.dto.competition;
 
+import com.is.backend.domains.dto.team.LobbyTeamDTO;
 import com.is.backend.domains.dto.user.UserDTO;
+import com.is.backend.domains.entities.CompetitionMode;
 import com.is.backend.domains.entities.CompetitionStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -25,6 +27,13 @@ public class CompetitionLobbyDTO {
 
     private CompetitionStatus status;
 
+    private CompetitionMode mode;
+
+    private Integer maxTeamSize;
+
     @Builder.Default
     private List<UserDTO> participants = new ArrayList<>();
+
+    @Builder.Default
+    private List<LobbyTeamDTO> teams = new ArrayList<>();
 }
