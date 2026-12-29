@@ -9,17 +9,17 @@ import com.is.backend.domains.dto.game.TeamLeaderboardEntryDTO;
 import com.is.backend.domains.dto.statistics.CompetitionStatisticsDTO;
 import com.is.backend.domains.dto.statistics.QuestionStatisticsDTO;
 import com.is.backend.domains.dto.statistics.VariantStatisticsDTO;
+import com.is.backend.domains.dto.task.SubmissionDTO;
 import com.is.backend.domains.dto.team.LobbyTeamDTO;
 import com.is.backend.domains.dto.user.UserDTO;
 import com.is.backend.domains.entities.*;
-import com.is.backend.repositories.AnswerRepository;
-import com.is.backend.repositories.CompetitionParticipantRepository;
-import com.is.backend.repositories.CompetitionRepository;
-import com.is.backend.repositories.TeamRepository;
+import com.is.backend.repositories.*;
 import com.is.backend.services.CompetitionParticipantService;
+import com.is.backend.services.components.FileStorage;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
@@ -33,15 +33,19 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
     private final CompetitionRepository competitions;
     private final AnswerRepository answers;
     private final TeamRepository teams;
+    private final SubmissionRepository submissions;
+    private final FileStorage fileStorage;
     private static final Integer DURATION = 15;
 
     public CompetitionParticipantServiceImpl(CompetitionParticipantRepository participants,
                                              CompetitionRepository competitions, AnswerRepository answers,
-                                             TeamRepository teams) {
+                                             TeamRepository teams, SubmissionRepository submissions, FileStorage fileStorage) {
         this.participants = participants;
         this.competitions = competitions;
         this.answers = answers;
         this.teams = teams;
+        this.submissions = submissions;
+        this.fileStorage = fileStorage;
     }
 
     @Override
@@ -350,6 +354,81 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
                 .participantNumber(participantsNum)
                 .meanPoints((double)totalPoints / participantsNum)
                 .questionStatistics(questionStatistics)
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public SubmissionDTO sendSubmission(MultipartFile file, Long competitionId, UserEntity user) {
+        CompetitionEntity competition = competitions.findForUpdateById(competitionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Competition not found"));
+
+        var participant = participants.findByCompetitionIdAndUserId(competitionId, user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only participants can submit"));
+
+        if(competition.getType() != CompetitionType.FILE_TASK){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not a file task");
+        }
+
+        if(competition.getStatus() != CompetitionStatus.IN_PROGRESS){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not in progress!");
+        }
+
+        if(!Instant.now().isBefore(competition.getTask().getDeadline())){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Can't submit. The deadline has already passed");
+        }
+
+        if(file.isEmpty()){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Empty file");
+        }
+
+        SubmissionEntity submission;
+
+        submission = competition.getCompetitionMode() == CompetitionMode.TEAM ?
+                submissions.findByTeamId(participant.getTeam().getId()).orElse(null) :
+                submissions.findBySenderId(participant.getId()).orElse(null);
+
+        if(submission == null){
+            submission = SubmissionEntity.builder()
+                    .competition(competition)
+                    .sender(participant)
+                    .team(participant.getTeam())
+                    .build();
+        }
+
+        String oldName = submission.getStoredName();
+
+        var name = fileStorage.save(file);
+
+        submission.setSender(participant);
+        submission.setOriginalName(file.getOriginalFilename());
+        submission.setStoredName(name);
+        submission.setSize(file.getSize());
+        submission.setSubmittedAt(Instant.now());
+
+        submissions.save(submission);
+
+        if(oldName != null){
+            fileStorage.delete(oldName);
+        }
+
+        return toSubmissionDTO(submission);
+    }
+
+    private SubmissionDTO toSubmissionDTO(SubmissionEntity submission) {
+        UserEntity sender = submission.getSender().getUser();
+
+        return SubmissionDTO.builder()
+                .id(submission.getId())
+                .sender(new UserDTO(sender.getId(), sender.getName()))
+                .teamName(submission.getTeam() == null ? null : submission.getTeam().getName())
+                .originalName(submission.getOriginalName())
+                .size(submission.getSize())
+                .submittedAt(submission.getSubmittedAt())
+                .points(submission.getPoints())
+                .feedback(submission.getFeedback())
                 .build();
     }
 

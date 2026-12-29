@@ -6,8 +6,10 @@ import com.is.backend.domains.dto.game.ParticipantQuestionDTO;
 import com.is.backend.domains.dto.game.SubmitAnswerRequest;
 import com.is.backend.domains.dto.game.TeamLeaderboardEntryDTO;
 import com.is.backend.domains.dto.statistics.CompetitionStatisticsDTO;
+import com.is.backend.domains.dto.task.SubmissionDTO;
 import com.is.backend.domains.entities.CompetitionEntity;
 import com.is.backend.domains.entities.UserEntity;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -25,4 +27,6 @@ public interface CompetitionParticipantService {
     List<TeamLeaderboardEntryDTO> getTeamLeaderboard(Long competitionId, UserEntity user);
 
     CompetitionStatisticsDTO getCompetitionStatistics(Long competitionId, UserEntity user);
+
+    SubmissionDTO sendSubmission(MultipartFile file, Long competitionId, UserEntity user);
 }

@@ -6,8 +6,10 @@ import com.is.backend.domains.entities.*;
 import com.is.backend.repositories.AnswerRepository;
 import com.is.backend.repositories.CompetitionParticipantRepository;
 import com.is.backend.repositories.CompetitionRepository;
+import com.is.backend.repositories.SubmissionRepository;
 import com.is.backend.repositories.TeamRepository;
-import com.is.backend.services.CodeGenerator;
+import com.is.backend.services.components.CodeGenerator;
+import com.is.backend.services.components.FileStorage;
 import com.is.backend.services.CompetitionService;
 import com.is.backend.services.QuizService;
 import jakarta.transaction.Transactional;
@@ -27,15 +29,19 @@ public class CompetitionServiceImpl implements CompetitionService {
     private final CompetitionParticipantRepository participantRepository;
     private final AnswerRepository answerRepository;
     private final TeamRepository teamRepository;
+    private final SubmissionRepository submissionRepository;
     private final CodeGenerator codeGenerator;
+    private final FileStorage fileStorage;
 
-    public CompetitionServiceImpl(CompetitionRepository competitionRepository, QuizService quizService, CompetitionParticipantRepository participantRepository, AnswerRepository answerRepository, TeamRepository teamRepository, CodeGenerator codeGenerator) {
+    public CompetitionServiceImpl(CompetitionRepository competitionRepository, QuizService quizService, CompetitionParticipantRepository participantRepository, AnswerRepository answerRepository, TeamRepository teamRepository, SubmissionRepository submissionRepository, CodeGenerator codeGenerator, FileStorage fileStorage) {
         this.competitionRepository = competitionRepository;
         this.quizService = quizService;
         this.participantRepository = participantRepository;
         this.answerRepository = answerRepository;
         this.teamRepository = teamRepository;
+        this.submissionRepository = submissionRepository;
         this.codeGenerator = codeGenerator;
+        this.fileStorage = fileStorage;
     }
 
     @Override
@@ -165,6 +171,9 @@ public class CompetitionServiceImpl implements CompetitionService {
 
         answerRepository.deleteAll(answerRepository.findAllByParticipantCompetitionId(competitionId));
 
+        var submissions = submissionRepository.findAllByCompetitionIdOrderByIdAsc(competitionId);
+        submissionRepository.deleteAll(submissions);
+
         participantRepository.deleteAll(participantRepository.findAllByCompetitionIdOrderByJoinedAtAscIdAsc(competitionId));
 
         teamRepository.deleteAll(teamRepository.findAllByCompetitionIdOrderByIdAsc(competitionId));
@@ -172,6 +181,8 @@ public class CompetitionServiceImpl implements CompetitionService {
         competitionRepository.delete(competition);
 
         if(quiz != null) quizService.deleteCopy(quiz.getId());
+
+        submissions.forEach(s -> fileStorage.delete(s.getStoredName()));
     }
 
     @Override

@@ -1,4 +1,4 @@
-package com.is.backend.services;
+package com.is.backend.services.components;
 
 import org.springframework.stereotype.Component;
 

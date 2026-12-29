@@ -12,7 +12,7 @@ import com.is.backend.domains.entities.UserEntity;
 import com.is.backend.repositories.CompetitionParticipantRepository;
 import com.is.backend.repositories.CompetitionRepository;
 import com.is.backend.repositories.TeamRepository;
-import com.is.backend.services.CodeGenerator;
+import com.is.backend.services.components.CodeGenerator;
 import com.is.backend.services.TeamService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
