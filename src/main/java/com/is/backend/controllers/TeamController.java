@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -41,5 +42,14 @@ public class TeamController {
         var user = userService.findByEmail(auth.getName());
 
         return ResponseEntity.ok(teamService.join(request, user));
+    }
+
+    @DeleteMapping("/competitions/{id}/team")
+    public ResponseEntity<Void> leaveTeam(@PathVariable Long id, Authentication auth) {
+        var user = userService.findByEmail(auth.getName());
+
+        teamService.leaveTeam(id, user);
+
+        return ResponseEntity.noContent().build();
     }
 }

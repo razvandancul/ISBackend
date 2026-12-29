@@ -146,6 +146,42 @@ public class CompetitionServiceImpl implements CompetitionService {
 
     @Override
     @Transactional
+    public CompetitionEntity finishCompetition(Long competitionId, UserEntity user) {
+        CompetitionEntity competition = competitionRepository.findForUpdateById(competitionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Competition not found"));
+
+        if (!competition.getHost().getId().equals(user.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Only the host can finish the competition");
+        }
+
+        if(competition.getType() != CompetitionType.FILE_TASK){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not a file task");
+        }
+
+        if(competition.getStatus() != CompetitionStatus.IN_PROGRESS){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Competition is not in progress");
+        }
+
+        if(Instant.now().isBefore(competition.getTask().getDeadline())){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Can't finish before the deadline");
+        }
+
+        if(submissionRepository.existsByCompetitionIdAndPointsIsNull(competitionId)){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Some submissions are not graded yet");
+        }
+
+        competition.setStatus(CompetitionStatus.FINISHED);
+
+        return competition;
+    }
+
+    @Override
+    @Transactional
     public List<CompetitionEntity> getHostedCompetitions(UserEntity user) {
         return competitionRepository.findByHostIdOrderByIdDesc(user.getId());
     }

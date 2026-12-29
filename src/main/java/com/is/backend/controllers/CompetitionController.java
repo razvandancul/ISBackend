@@ -100,6 +100,15 @@ public class CompetitionController {
         return ResponseEntity.ok(toResponse(comp));
     }
 
+    @PostMapping("/competitions/{id}/finish")
+    public ResponseEntity<CompetitionDTO> finishCompetition(@PathVariable Long id, Authentication auth) {
+        var user = userService.findByEmail(auth.getName());
+
+        var comp = competitionService.finishCompetition(id, user);
+
+        return ResponseEntity.ok(toResponse(comp));
+    }
+
     @GetMapping("/competitions/{id}/leaderboard")
     public ResponseEntity<List<LeaderboardEntryDTO>> getLeaderboard(@PathVariable Long id, Authentication auth) {
         UserEntity user = userService.findByEmail(auth.getName());

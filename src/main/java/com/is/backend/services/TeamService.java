@@ -9,4 +9,6 @@ public interface TeamService {
 
     TeamDTO createTeam(Long competitionId, UserEntity user, CreateTeamRequest request);
     TeamDTO join(JoinCompetitionRequest request, UserEntity user);
+
+    void leaveTeam(Long competitionId, UserEntity user);
 }

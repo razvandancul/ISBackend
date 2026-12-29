@@ -125,6 +125,34 @@ public class TeamServiceImpl implements TeamService {
         return toDTO(team);
     }
 
+    @Override
+    @Transactional
+    public void leaveTeam(Long competitionId, UserEntity user) {
+        CompetitionEntity competition = competitions.findForUpdateById(competitionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competition not found"));
+
+        var participant = participants.findByCompetitionIdAndUserId(competitionId, user.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Only participants can leave a team"));
+
+        if (competition.getStatus() != CompetitionStatus.WAITING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is no longer waiting");
+        }
+
+        TeamEntity team = participant.getTeam();
+
+        if (team == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You are not in a team");
+        }
+
+        participant.setTeam(null);
+
+        // The last member left, so the team disappears.
+        if (participants.countByCompetitionIdAndTeamId(competitionId, team.getId()) == 0) {
+            teams.delete(team);
+        }
+    }
+
     private TeamDTO toDTO(TeamEntity team) {
         return TeamDTO.builder()
                 .id(team.getId())

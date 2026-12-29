@@ -13,4 +13,6 @@ public interface SubmissionRepository extends CrudRepository<SubmissionEntity, L
     Optional<SubmissionEntity> findByTeamId(Long teamId);
 
     List<SubmissionEntity> findAllByCompetitionIdOrderByIdAsc(Long competitionId);
+
+    boolean existsByCompetitionIdAndPointsIsNull(Long competitionId);
 }

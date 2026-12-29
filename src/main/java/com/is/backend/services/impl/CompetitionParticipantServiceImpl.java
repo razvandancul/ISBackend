@@ -9,13 +9,16 @@ import com.is.backend.domains.dto.game.TeamLeaderboardEntryDTO;
 import com.is.backend.domains.dto.statistics.CompetitionStatisticsDTO;
 import com.is.backend.domains.dto.statistics.QuestionStatisticsDTO;
 import com.is.backend.domains.dto.statistics.VariantStatisticsDTO;
+import com.is.backend.domains.dto.task.GradeRequest;
 import com.is.backend.domains.dto.task.SubmissionDTO;
+import com.is.backend.domains.dto.task.SubmissionFile;
 import com.is.backend.domains.dto.team.LobbyTeamDTO;
 import com.is.backend.domains.dto.user.UserDTO;
 import com.is.backend.domains.entities.*;
 import com.is.backend.repositories.*;
 import com.is.backend.services.CompetitionParticipantService;
 import com.is.backend.services.components.FileStorage;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -210,7 +213,8 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
     @Override
     @Transactional(readOnly = true)
     public List<LeaderboardEntryDTO> getLeaderboard(Long competitionId, UserEntity user) {
-        getFinishedCompetition(competitionId, user);
+        CompetitionEntity competition = getFinishedCompetition(competitionId, user);
+        boolean fileTask = competition.getType() == CompetitionType.FILE_TASK;
 
         var players = participants.findAllByCompetitionIdOrderByJoinedAtAscIdAsc(competitionId);
 
@@ -223,9 +227,9 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
                     .filter(a -> Objects.equals(a.getParticipant().getId(), p.getId()))
                     .toList();
 
-            int totalPoints = playerAnswers.stream()
-                    .mapToInt(AnswerEntity::getPoints)
-                    .sum();
+            int totalPoints = fileTask
+                    ? pointsOf(findSubmission(competition, p))
+                    : playerAnswers.stream().mapToInt(AnswerEntity::getPoints).sum();
 
             long totalCorrect = playerAnswers.stream()
                     .filter(AnswerEntity::isCorrect)
@@ -255,6 +259,8 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not in team mode");
         }
 
+        boolean fileTask = competition.getType() == CompetitionType.FILE_TASK;
+
         var allAnswers = answers.findAllByParticipantCompetitionId(competitionId);
 
         List<TeamLeaderboardEntryDTO> leaderboard = new ArrayList<>();
@@ -264,9 +270,9 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
                     .filter(a -> isMember(a.getParticipant(), team))
                     .toList();
 
-            int totalPoints = teamAnswers.stream()
-                    .mapToInt(AnswerEntity::getPoints)
-                    .sum();
+            int totalPoints = fileTask
+                    ? pointsOf(submissions.findByTeamId(team.getId()).orElse(null))
+                    : teamAnswers.stream().mapToInt(AnswerEntity::getPoints).sum();
 
             long totalCorrect = teamAnswers.stream()
                     .filter(AnswerEntity::isCorrect)
@@ -384,11 +390,7 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Empty file");
         }
 
-        SubmissionEntity submission;
-
-        submission = competition.getCompetitionMode() == CompetitionMode.TEAM ?
-                submissions.findByTeamId(participant.getTeam().getId()).orElse(null) :
-                submissions.findBySenderId(participant.getId()).orElse(null);
+        SubmissionEntity submission = findSubmission(competition, participant);
 
         if(submission == null){
             submission = SubmissionEntity.builder()
@@ -415,6 +417,141 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
         }
 
         return toSubmissionDTO(submission);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SubmissionDTO> getSubmissions(Long competitionId, UserEntity user){
+        CompetitionEntity competition = competitions.findById(competitionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Competition not found"));
+
+        if(!competition.getHost().getId().equals(user.getId())){
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the host can view all submissions");
+        }
+
+        if(competition.getType() != CompetitionType.FILE_TASK){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not a file task");
+        }
+
+        return submissions.findAllByCompetitionIdOrderByIdAsc(competitionId).stream()
+                .map(this::toSubmissionDTO)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SubmissionDTO getMySubmission(Long competitionId, UserEntity user){
+        CompetitionEntity competition = competitions.findById(competitionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Competition not found"));
+
+        var participant = participants.findByCompetitionIdAndUserId(competitionId, user.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Only participants have a submission"));
+
+        if(competition.getType() != CompetitionType.FILE_TASK){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not a file task");
+        }
+
+        SubmissionEntity submission = findSubmission(competition, participant);
+
+        if(submission == null){
+            return null;
+        }
+
+        SubmissionDTO dto = toSubmissionDTO(submission);
+
+        if(competition.getStatus() != CompetitionStatus.FINISHED){
+            dto.setPoints(null);
+            dto.setFeedback(null);
+        }
+
+        return dto;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SubmissionFile getSubmissionFile(Long submissionId, UserEntity user) {
+        SubmissionEntity submission = submissions.findById(submissionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission not found"));
+
+        if(!canDownload(submission, user)){
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this submission");
+        }
+
+        Resource resource = fileStorage.load(submission.getStoredName());
+
+        if(!resource.exists()){
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "File not found");
+        }
+
+        return new SubmissionFile(resource, submission.getOriginalName());
+    }
+
+    @Override
+    @Transactional
+    public SubmissionDTO gradeSubmission(GradeRequest request, Long submissionId, UserEntity user) {
+        SubmissionEntity submission = submissions.findById(submissionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission not found"));
+
+        CompetitionEntity competition = competitions.findForUpdateById(submission.getCompetition().getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Competition not found"));
+
+        if(!competition.getHost().getId().equals(user.getId())){
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the host can grade submissions");
+        }
+
+        if(competition.getStatus() != CompetitionStatus.IN_PROGRESS){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not in progress!");
+        }
+
+        if(Instant.now().isBefore(competition.getTask().getDeadline())){
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Can't grade before the deadline");
+        }
+
+        submission.setPoints(request.getPoints());
+        submission.setFeedback(request.getFeedback());
+
+        return toSubmissionDTO(submission);
+    }
+
+    private boolean canDownload(SubmissionEntity submission, UserEntity user) {
+        CompetitionEntity competition = submission.getCompetition();
+
+        if(competition.getHost().getId().equals(user.getId())){
+            return true;
+        }
+
+        var participant = participants.findByCompetitionIdAndUserId(competition.getId(), user.getId())
+                .orElse(null);
+
+        if(participant == null){
+            return false;
+        }
+
+        if(submission.getTeam() != null){
+            return isMember(participant, submission.getTeam());
+        }
+
+        return submission.getSender().getId().equals(participant.getId());
+    }
+
+    private SubmissionEntity findSubmission(CompetitionEntity competition, CompetitionParticipantEntity participant){
+        if(competition.getCompetitionMode() == CompetitionMode.TEAM){
+            // Before the start a participant may still have no team
+            return participant.getTeam() == null
+                    ? null
+                    : submissions.findByTeamId(participant.getTeam().getId()).orElse(null);
+        }
+
+        return submissions.findBySenderId(participant.getId()).orElse(null);
+    }
+
+    private int pointsOf(SubmissionEntity submission) {
+        return submission == null ? 0 : submission.getPoints();
     }
 
     private SubmissionDTO toSubmissionDTO(SubmissionEntity submission) {

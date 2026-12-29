@@ -14,6 +14,8 @@ public interface CompetitionService {
 
     CompetitionEntity nextQuestion(Long competitionId, UserEntity user);
 
+    CompetitionEntity finishCompetition(Long competitionId, UserEntity user);
+
     List<CompetitionEntity> getHostedCompetitions(UserEntity user);
 
     void deleteCompetition(Long competitionId, UserEntity user);
