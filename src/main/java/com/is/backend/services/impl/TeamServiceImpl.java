@@ -11,6 +11,7 @@ import com.is.backend.domains.entities.TeamEntity;
 import com.is.backend.domains.entities.UserEntity;
 import com.is.backend.repositories.CompetitionParticipantRepository;
 import com.is.backend.repositories.CompetitionRepository;
+import com.is.backend.repositories.MessageRepository;
 import com.is.backend.repositories.TeamRepository;
 import com.is.backend.services.components.CodeGenerator;
 import com.is.backend.services.TeamService;
@@ -29,13 +30,15 @@ public class TeamServiceImpl implements TeamService {
     private final CompetitionRepository competitions;
     private final CompetitionParticipantRepository participants;
     private final CodeGenerator codeGenerator;
+    private final MessageRepository messages;
 
     public TeamServiceImpl(TeamRepository teams, CompetitionRepository competitions,
-                           CompetitionParticipantRepository participants, CodeGenerator codeGenerator) {
+                           CompetitionParticipantRepository participants, CodeGenerator codeGenerator, MessageRepository messages) {
         this.teams = teams;
         this.competitions = competitions;
         this.participants = participants;
         this.codeGenerator = codeGenerator;
+        this.messages = messages;
     }
 
     @Override
@@ -149,6 +152,8 @@ public class TeamServiceImpl implements TeamService {
 
         // The last member left, so the team disappears.
         if (participants.countByCompetitionIdAndTeamId(competitionId, team.getId()) == 0) {
+            messages.deleteAll(messages.findAllByTeamId(team.getId()));
+
             teams.delete(team);
         }
     }

@@ -3,11 +3,7 @@ package com.is.backend.services.impl;
 import com.is.backend.domains.dto.competition.CreateCompetitionRequest;
 import com.is.backend.domains.dto.competition.UpdateCompetitionRequest;
 import com.is.backend.domains.entities.*;
-import com.is.backend.repositories.AnswerRepository;
-import com.is.backend.repositories.CompetitionParticipantRepository;
-import com.is.backend.repositories.CompetitionRepository;
-import com.is.backend.repositories.SubmissionRepository;
-import com.is.backend.repositories.TeamRepository;
+import com.is.backend.repositories.*;
 import com.is.backend.services.components.CodeGenerator;
 import com.is.backend.services.components.FileStorage;
 import com.is.backend.services.CompetitionService;
@@ -32,8 +28,9 @@ public class CompetitionServiceImpl implements CompetitionService {
     private final SubmissionRepository submissionRepository;
     private final CodeGenerator codeGenerator;
     private final FileStorage fileStorage;
+    private final MessageRepository messages;
 
-    public CompetitionServiceImpl(CompetitionRepository competitionRepository, QuizService quizService, CompetitionParticipantRepository participantRepository, AnswerRepository answerRepository, TeamRepository teamRepository, SubmissionRepository submissionRepository, CodeGenerator codeGenerator, FileStorage fileStorage) {
+    public CompetitionServiceImpl(CompetitionRepository competitionRepository, QuizService quizService, CompetitionParticipantRepository participantRepository, AnswerRepository answerRepository, TeamRepository teamRepository, SubmissionRepository submissionRepository, CodeGenerator codeGenerator, FileStorage fileStorage, MessageRepository messages) {
         this.competitionRepository = competitionRepository;
         this.quizService = quizService;
         this.participantRepository = participantRepository;
@@ -42,6 +39,7 @@ public class CompetitionServiceImpl implements CompetitionService {
         this.submissionRepository = submissionRepository;
         this.codeGenerator = codeGenerator;
         this.fileStorage = fileStorage;
+        this.messages = messages;
     }
 
     @Override
@@ -211,6 +209,8 @@ public class CompetitionServiceImpl implements CompetitionService {
         submissionRepository.deleteAll(submissions);
 
         participantRepository.deleteAll(participantRepository.findAllByCompetitionIdOrderByJoinedAtAscIdAsc(competitionId));
+
+        messages.deleteAll(messages.findAllByTeamCompetitionId(competitionId));
 
         teamRepository.deleteAll(teamRepository.findAllByCompetitionIdOrderByIdAsc(competitionId));
 
