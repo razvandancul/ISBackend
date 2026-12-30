@@ -184,6 +184,7 @@ public class CompetitionController {
                 .type(entity.getType() == null
                         ? CompetitionType.QUIZ
                         : entity.getType())
+                .powerUps(Boolean.TRUE.equals(entity.getPowerUps()))
                 .build();
     }
 }

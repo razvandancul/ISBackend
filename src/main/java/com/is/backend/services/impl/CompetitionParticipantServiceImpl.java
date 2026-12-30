@@ -114,6 +114,7 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
                         : competition.getType())
                 .participants(players)
                 .teams(lobbyTeams)
+                .powerUps(Boolean.TRUE.equals(competition.getPowerUps()))
                 .build();
     }
 

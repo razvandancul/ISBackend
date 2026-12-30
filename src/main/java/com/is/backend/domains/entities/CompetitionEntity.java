@@ -56,6 +56,8 @@ public class CompetitionEntity {
     @Enumerated(EnumType.STRING)
     private CompetitionType type;
 
+    private Boolean powerUps;
+
     public String resolveName(){
         if(this.getType() == CompetitionType.FILE_TASK){
             return this.getTask().getTitle();

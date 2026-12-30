@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Random;
 
 @Service
 public class CompetitionServiceImpl implements CompetitionService {
@@ -29,8 +30,10 @@ public class CompetitionServiceImpl implements CompetitionService {
     private final CodeGenerator codeGenerator;
     private final FileStorage fileStorage;
     private final MessageRepository messages;
+    private final PowerUpRepository powerUps;
+    private final Random random = new Random();
 
-    public CompetitionServiceImpl(CompetitionRepository competitionRepository, QuizService quizService, CompetitionParticipantRepository participantRepository, AnswerRepository answerRepository, TeamRepository teamRepository, SubmissionRepository submissionRepository, CodeGenerator codeGenerator, FileStorage fileStorage, MessageRepository messages) {
+    public CompetitionServiceImpl(CompetitionRepository competitionRepository, QuizService quizService, CompetitionParticipantRepository participantRepository, AnswerRepository answerRepository, TeamRepository teamRepository, SubmissionRepository submissionRepository, CodeGenerator codeGenerator, FileStorage fileStorage, MessageRepository messages, PowerUpRepository powerUps) {
         this.competitionRepository = competitionRepository;
         this.quizService = quizService;
         this.participantRepository = participantRepository;
@@ -40,6 +43,7 @@ public class CompetitionServiceImpl implements CompetitionService {
         this.codeGenerator = codeGenerator;
         this.fileStorage = fileStorage;
         this.messages = messages;
+        this.powerUps = powerUps;
     }
 
     @Override
@@ -66,6 +70,7 @@ public class CompetitionServiceImpl implements CompetitionService {
                  .competitionMode(teamMode ? CompetitionMode.TEAM : CompetitionMode.INDIVIDUAL)
                  .maxTeamSize(teamMode ? request.getMaxTeamSize() : null)
                  .type(CompetitionType.QUIZ)
+                 .powerUps(Boolean.TRUE.equals(request.getPowerUps()))
                  .build();
 
          return competitionRepository.save(competitionEntity);
@@ -103,6 +108,10 @@ public class CompetitionServiceImpl implements CompetitionService {
                 && !Instant.now().isBefore(competition.getTask().getDeadline())){
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Can't start. The deadline has already passed");
+        }
+
+        if(Boolean.TRUE.equals(competition.getPowerUps())){
+            dealPowerUps(competitionId);
         }
 
         competition.setStatus(CompetitionStatus.IN_PROGRESS);
@@ -208,6 +217,8 @@ public class CompetitionServiceImpl implements CompetitionService {
         var submissions = submissionRepository.findAllByCompetitionIdOrderByIdAsc(competitionId);
         submissionRepository.deleteAll(submissions);
 
+        powerUps.deleteAll(powerUps.findAllByParticipantCompetitionId(competitionId));
+
         participantRepository.deleteAll(participantRepository.findAllByCompetitionIdOrderByJoinedAtAscIdAsc(competitionId));
 
         messages.deleteAll(messages.findAllByTeamCompetitionId(competitionId));
@@ -246,6 +257,34 @@ public class CompetitionServiceImpl implements CompetitionService {
         competition.setCapacity(request.getCapacity());
 
         return competition;
+    }
+
+    private void dealPowerUps(Long competitionId){
+        var participants =
+                participantRepository.findAllByCompetitionIdOrderByJoinedAtAscIdAsc(competitionId);
+
+        var types = PowerUpType.values();
+
+        for(var p : participants){
+            var type = types[random.nextInt(types.length)];
+
+            PowerUpEntity pe1 = PowerUpEntity.builder()
+                    .participant(p)
+                    .type(type)
+                    .build();
+
+            powerUps.save(pe1);
+
+            type = types[random.nextInt(types.length)];
+
+            PowerUpEntity pe2 = PowerUpEntity.builder()
+                    .participant(p)
+                    .type(type)
+                    .build();
+
+            powerUps.save(pe2);
+        }
+
     }
 
     private String generateUniqueCode() {

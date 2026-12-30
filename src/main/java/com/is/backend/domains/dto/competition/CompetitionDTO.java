@@ -37,4 +37,6 @@ public class CompetitionDTO {
     private Integer maxTeamSize;
 
     private CompetitionType type;
+
+    private Boolean powerUps;
 }

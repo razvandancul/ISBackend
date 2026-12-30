@@ -39,4 +39,6 @@ public class CompetitionLobbyDTO {
     private List<LobbyTeamDTO> teams = new ArrayList<>();
 
     private CompetitionType type;
+
+    private Boolean powerUps;
 }

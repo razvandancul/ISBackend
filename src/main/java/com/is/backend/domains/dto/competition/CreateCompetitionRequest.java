@@ -18,4 +18,6 @@ public class CreateCompetitionRequest {
     private CompetitionMode mode;
 
     private Integer maxTeamSize;
+
+    private Boolean powerUps;
 }
