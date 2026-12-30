@@ -40,4 +40,6 @@ public interface CompetitionParticipantService {
     SubmissionFile getSubmissionFile(Long submissionId, UserEntity user);
 
     SubmissionDTO gradeSubmission(GradeRequest request, Long submissionId, UserEntity user);
+
+    ParticipantQuestionDTO usePowerUp(Long competitionId, Long powerUpId, UserEntity user);
 }

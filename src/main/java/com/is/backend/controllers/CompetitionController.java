@@ -91,6 +91,16 @@ public class CompetitionController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/competitions/{id}/power-ups/{powerUpId}/use")
+    public ResponseEntity<ParticipantQuestionDTO> usePowerUp(@PathVariable Long id, @PathVariable Long powerUpId,
+                                                             Authentication auth) {
+        var user = userService.findByEmail(auth.getName());
+
+        var question = participantService.usePowerUp(id, powerUpId, user);
+
+        return ResponseEntity.ok(question);
+    }
+
     @PostMapping("/competitions/{id}/next")
     public ResponseEntity<CompetitionDTO> nextQuestion(@PathVariable Long id, Authentication auth) {
         var user = userService.findByEmail(auth.getName());

@@ -4,6 +4,7 @@ import com.is.backend.domains.dto.competition.CompetitionLobbyDTO;
 import com.is.backend.domains.dto.game.LeaderboardEntryDTO;
 import com.is.backend.domains.dto.game.ParticipantQuestionDTO;
 import com.is.backend.domains.dto.game.ParticipantVariantDTO;
+import com.is.backend.domains.dto.game.PowerUpDTO;
 import com.is.backend.domains.dto.game.SubmitAnswerRequest;
 import com.is.backend.domains.dto.game.TeamLeaderboardEntryDTO;
 import com.is.backend.domains.dto.statistics.CompetitionStatisticsDTO;
@@ -37,17 +38,24 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
     private final AnswerRepository answers;
     private final TeamRepository teams;
     private final SubmissionRepository submissions;
+    private final PowerUpRepository powerUps;
     private final FileStorage fileStorage;
     private static final Integer DURATION = 15;
+    private static final Integer EXTRA_SECONDS = 5;
+    private static final Random random = new Random();
 
     public CompetitionParticipantServiceImpl(CompetitionParticipantRepository participants,
                                              CompetitionRepository competitions, AnswerRepository answers,
-                                             TeamRepository teams, SubmissionRepository submissions, FileStorage fileStorage) {
+                                             TeamRepository teams,
+                                             SubmissionRepository submissions,
+                                             PowerUpRepository powerUps,
+                                             FileStorage fileStorage) {
         this.participants = participants;
         this.competitions = competitions;
         this.answers = answers;
         this.teams = teams;
         this.submissions = submissions;
+        this.powerUps = powerUps;
         this.fileStorage = fileStorage;
     }
 
@@ -139,8 +147,22 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
         var questions = competition.getQuiz().getQuestions();
         var currentQuestion = questions.get(competition.getCurrentQuestion());
 
-        long elapsedSeconds = Duration.between(competition.getQuestionStartMoment(), Instant.now()).toSeconds();
-        int secondsRemaining = (int) Math.max(0, DURATION - elapsedSeconds);
+        List<PowerUpDTO> cards = List.of();
+        PowerUpEntity activePowerUp = null;
+
+        var participant = participants.findByCompetitionIdAndUserId(competitionId, user.getId())
+                .orElse(null);
+
+        if(participant != null){
+            cards = powerUps.findAllByParticipantIdOrderByIdAsc(participant.getId()).stream()
+                    .map(this::toPowerUpDTO)
+                    .toList();
+
+            activePowerUp = powerUps.findByParticipantIdAndUsedQuestionId(participant.getId(), currentQuestion.getId())
+                    .orElse(null);
+        }
+
+        int secondsRemaining = getSecondsRemaining(competition, activePowerUp);
 
         var variants = currentQuestion.getVariants().stream()
                 .map(variant -> new ParticipantVariantDTO(variant.getId(), variant.getText()))
@@ -153,6 +175,9 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
                 .questionNum(competition.getCurrentQuestion() + 1)
                 .total(questions.size())
                 .secondsRemaining(secondsRemaining)
+                .powerUps(cards)
+                .activePowerUp(activePowerUp == null ? null : activePowerUp.getType())
+                .hiddenVariantId(activePowerUp == null ? null : activePowerUp.getHiddenVariantId())
                 .build();
     }
 
@@ -180,8 +205,10 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Not current question!");
         }
 
-        long elapsedSeconds = Duration.between(competition.getQuestionStartMoment(), Instant.now()).toSeconds();
-        int secondsRemaining = (int) Math.max(0, DURATION - elapsedSeconds);
+        var activePowerUp = powerUps.findByParticipantIdAndUsedQuestionId(participant.getId(), currentQuestion.getId())
+                .orElse(null);
+
+        int secondsRemaining = getSecondsRemaining(competition, activePowerUp);
 
         if(secondsRemaining <= 0){
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No more time left to answer question!");
@@ -198,13 +225,18 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
                         new ResponseStatusException(HttpStatus.BAD_REQUEST, "Variant does not belong to this question"));
 
         boolean correct = variant.getCorrect();
+        int points = correct ? secondsRemaining : 0;
+
+        if(activePowerUp != null && activePowerUp.getType() == PowerUpType.DOUBLE_POINTS){
+            points *= 2;
+        }
 
         var answerEntity = AnswerEntity.builder()
                 .participant(participant)
                 .questionId(request.getQuestionId())
                 .variantId(request.getVariantId())
                 .correct(correct)
-                .points(correct ? secondsRemaining : 0)
+                .points(points)
                 .answeredAt(Instant.now())
                 .build();
 
@@ -519,6 +551,69 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
         return toSubmissionDTO(submission);
     }
 
+    @Override
+    @Transactional
+    public ParticipantQuestionDTO usePowerUp(Long competitionId, Long powerUpId, UserEntity user) {
+        CompetitionEntity competition = competitions.findForUpdateById(competitionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competition not found"));
+
+        var participant = participants.findByCompetitionIdAndUserId(competitionId, user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only participants can use power ups"));
+
+        if(competition.getStatus() != CompetitionStatus.IN_PROGRESS){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not in progress!");
+        }
+
+        if(competition.getType() == CompetitionType.FILE_TASK){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Competition is not a quiz");
+        }
+
+        var questions = competition.getQuiz().getQuestions();
+        var currentQuestion = questions.get(competition.getCurrentQuestion());
+
+        var powerUp = powerUps.findById(powerUpId)
+                .orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.NOT_FOUND, "Power up not found"));
+
+        if(!Objects.equals(participant.getId(), powerUp.getParticipant().getId())){
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Wrong participant");
+        }
+
+        if(powerUp.getUsedQuestionId() != null){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Power up was already used");
+        }
+
+        if(powerUps.findByParticipantIdAndUsedQuestionId(participant.getId(), currentQuestion.getId()).isPresent()){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only one power up can be used per question");
+        }
+
+        if(answers.existsByParticipantIdAndQuestionId(participant.getId(), currentQuestion.getId())){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Participant already answered!");
+        }
+
+        if(getSecondsRemaining(competition, null) <= 0){
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No more time left to use a power up!");
+        }
+
+        if(powerUp.getType() == PowerUpType.REMOVE_WRONG){
+            if(currentQuestion.getVariants().size() < 3){
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Question has too few variants to remove one");
+            }
+
+            var wrongVariants = currentQuestion.getVariants().stream()
+                    .filter(v -> !v.getCorrect())
+                    .toList();
+
+            var hidden = wrongVariants.get(random.nextInt(wrongVariants.size()));
+
+            powerUp.setHiddenVariantId(hidden.getId());
+        }
+
+        powerUp.setUsedQuestionId(currentQuestion.getId());
+
+        return getCurrentQuestion(competitionId, user);
+    }
+
     private boolean canDownload(SubmissionEntity submission, UserEntity user) {
         CompetitionEntity competition = submission.getCompetition();
 
@@ -606,6 +701,27 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
     private boolean isMember(CompetitionParticipantEntity participant, TeamEntity team) {
         return participant.getTeam() != null
                 && participant.getTeam().getId().equals(team.getId());
+    }
+
+    private PowerUpDTO toPowerUpDTO(PowerUpEntity powerUp) {
+        return PowerUpDTO.builder()
+                .id(powerUp.getId())
+                .type(powerUp.getType())
+                .used(powerUp.getUsedQuestionId() != null)
+                .build();
+    }
+
+    // activePowerUp is the card used on the current question, or null if there is none
+    private int getSecondsRemaining(CompetitionEntity competition, PowerUpEntity activePowerUp) {
+        int duration = DURATION;
+
+        if (activePowerUp != null && activePowerUp.getType() == PowerUpType.EXTRA_TIME) {
+            duration += EXTRA_SECONDS;
+        }
+
+        long elapsedSeconds = Duration.between(competition.getQuestionStartMoment(), Instant.now()).toSeconds();
+
+        return (int) Math.max(0, duration - elapsedSeconds);
     }
 
     private boolean hasLobbyAccess(CompetitionEntity competition, UserEntity user) {
