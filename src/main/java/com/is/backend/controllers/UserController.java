@@ -5,6 +5,7 @@ import com.is.backend.domains.dto.user.RegisterRequest;
 import com.is.backend.domains.dto.user.UserResponse;
 import com.is.backend.domains.entities.UserEntity;
 import com.is.backend.services.UserService;
+import com.is.backend.services.components.ConnectedClients;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -27,15 +28,17 @@ public class UserController {
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
+    private final ConnectedClients connectedClients;
 
     public UserController(UserService userService,
                           AuthenticationManager authenticationManager,
                           SecurityContextRepository securityContextRepository,
-                          SessionAuthenticationStrategy sessionAuthenticationStrategy) {
+                          SessionAuthenticationStrategy sessionAuthenticationStrategy, ConnectedClients connectedClients) {
         this.userService = userService;
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
+        this.connectedClients = connectedClients;
     }
 
     @PostMapping("/register")
@@ -58,9 +61,15 @@ public class UserController {
             sessionAuthenticationStrategy.onAuthentication(authentication, request, response);
 
             var context = SecurityContextHolder.createEmptyContext();
+
             context.setAuthentication(authentication);
+
             SecurityContextHolder.setContext(context);
+
             securityContextRepository.saveContext(context, request, response);
+
+            connectedClients.connect(request.getSession(), user.getEmail());
+
             return ResponseEntity.ok(user);
         } catch (AuthenticationException exception) {
             throw new ResponseStatusException(
