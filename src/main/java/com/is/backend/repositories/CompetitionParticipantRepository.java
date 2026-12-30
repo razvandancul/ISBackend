@@ -18,6 +18,9 @@ public interface CompetitionParticipantRepository extends CrudRepository<Competi
     @EntityGraph(attributePaths = "user")
     List<CompetitionParticipantEntity> findAllByCompetitionIdOrderByJoinedAtAscIdAsc(Long competitionId);
 
+    @EntityGraph(attributePaths = "competition")
+    List<CompetitionParticipantEntity> findAllByUserIdOrderByJoinedAtDescIdDesc(Long userId);
+
     int countByCompetitionIdAndTeamId(Long competitionId, Long teamId);
 
     boolean existsByCompetitionIdAndTeamIsNull(Long competitionId);

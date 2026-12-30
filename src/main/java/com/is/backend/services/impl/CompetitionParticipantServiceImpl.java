@@ -87,6 +87,14 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
 
     @Override
     @Transactional(readOnly = true)
+    public List<CompetitionEntity> getJoinedCompetitions(UserEntity user) {
+        return participants.findAllByUserIdOrderByJoinedAtDescIdDesc(user.getId()).stream()
+                .map(CompetitionParticipantEntity::getCompetition)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public CompetitionLobbyDTO getLobby(Long competitionId, UserEntity user) {
         CompetitionEntity competition = competitions.findById(competitionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competition not found"));

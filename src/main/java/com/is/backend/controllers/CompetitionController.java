@@ -145,6 +145,18 @@ public class CompetitionController {
         return ResponseEntity.ok(competitions);
     }
 
+    @GetMapping("/competitions/joined")
+    public ResponseEntity<List<CompetitionDTO>> joinedCompetitions(Authentication auth) {
+        var user = userService.findByEmail(auth.getName());
+
+        var competitions = participantService.getJoinedCompetitions(user)
+                .stream()
+                .map(c -> toResponse(c))
+                .toList();
+
+        return ResponseEntity.ok(competitions);
+    }
+
     @GetMapping(path = "/competitions/{id}/statistics")
     public ResponseEntity<CompetitionStatisticsDTO> getCompetitionStatistics(@PathVariable Long id,
                                                                              Authentication auth){

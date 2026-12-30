@@ -1,5 +1,6 @@
 package com.is.backend;
 
+import com.is.backend.console.AdminConsole;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
@@ -7,7 +8,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class BackendApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(BackendApplication.class, args);
+		var context = SpringApplication.run(BackendApplication.class, args);
+
+		context.getBean(AdminConsole.class).start();
 	}
 
 }

@@ -3,6 +3,7 @@ package com.is.backend.services.components;
 import com.is.backend.domains.entities.ActivityEntity;
 import com.is.backend.domains.entities.ActivityType;
 import com.is.backend.repositories.ActivityRepository;
+import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Component;
 
@@ -39,6 +40,12 @@ public class ConnectedClients {
         if(client != null){
             saveActivity(ActivityType.DISCONNECT, Instant.now(), client.email());
         }
+    }
+
+    // Runs when the server stops, so everyone still connected gets a disconnection in the history
+    @PreDestroy
+    public void disconnectAll(){
+        clients.keySet().forEach(this::disconnect);
     }
 
     public List<ConnectedClient> getAll(){

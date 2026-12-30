@@ -18,6 +18,8 @@ import java.util.List;
 public interface CompetitionParticipantService {
     CompetitionEntity joinCompetition(UserEntity user, String gameCode);
 
+    List<CompetitionEntity> getJoinedCompetitions(UserEntity user);
+
     CompetitionLobbyDTO getLobby(Long competitionId, UserEntity user);
 
     ParticipantQuestionDTO getCurrentQuestion(Long competitionId, UserEntity user);
