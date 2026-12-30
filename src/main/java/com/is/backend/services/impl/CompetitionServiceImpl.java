@@ -190,7 +190,9 @@ public class CompetitionServiceImpl implements CompetitionService {
     @Override
     @Transactional
     public List<CompetitionEntity> getHostedCompetitions(UserEntity user) {
-        return competitionRepository.findByHostIdOrderByIdDesc(user.getId());
+        return competitionRepository.findByHostIdOrderByIdDesc(user.getId()).stream()
+                .filter(competition -> !Boolean.TRUE.equals(competition.getHiddenByHost()))
+                .toList();
     }
 
     @Override
@@ -208,6 +210,13 @@ public class CompetitionServiceImpl implements CompetitionService {
         if(competition.getStatus() == CompetitionStatus.IN_PROGRESS){
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "Competition in progress");
+        }
+
+        // The players keep the finished competitions in their history
+        if (competition.getStatus() == CompetitionStatus.FINISHED
+                && participantRepository.countByCompetitionId(competitionId) > 0) {
+            competition.setHiddenByHost(true);
+            return;
         }
 
         var quiz = competition.getQuiz();

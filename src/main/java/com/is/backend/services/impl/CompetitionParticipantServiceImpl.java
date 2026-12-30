@@ -88,7 +88,7 @@ public class CompetitionParticipantServiceImpl implements CompetitionParticipant
     @Override
     @Transactional(readOnly = true)
     public List<CompetitionEntity> getJoinedCompetitions(UserEntity user) {
-        return participants.findAllByUserIdOrderByJoinedAtDescIdDesc(user.getId()).stream()
+        return participants.findTop10ByUserIdOrderByJoinedAtDescIdDesc(user.getId()).stream()
                 .map(CompetitionParticipantEntity::getCompetition)
                 .toList();
     }

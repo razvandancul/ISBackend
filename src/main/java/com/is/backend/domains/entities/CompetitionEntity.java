@@ -58,6 +58,8 @@ public class CompetitionEntity {
 
     private Boolean powerUps;
 
+    private Boolean hiddenByHost;
+
     public String resolveName(){
         if(this.getType() == CompetitionType.FILE_TASK){
             return this.getTask().getTitle();
